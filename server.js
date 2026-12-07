@@ -52,6 +52,7 @@ function createRoom(roomId) {
             solids: [],
             nextPt: 1
         },
+        chatMessages: [], // Array<{ id, playerId, name, hex, text, ts }>
         nextColorIdx: 0
     };
 }
@@ -82,7 +83,8 @@ function serializeRoomSnapshot(room) {
         playerTrails: trailsObj,
         archivedTrails: room.archivedTrails,
         voxels: Array.from(room.voxels.values()),
-        topology: room.topology
+        topology: room.topology,
+        chatMessages: room.chatMessages
     };
 }
 
@@ -431,6 +433,30 @@ wss.on('connection', (ws) => {
                 broadcastToRoom(room, {
                     type: 'player_updated',
                     player
+                }, null);
+            }
+            return;
+        }
+
+        // 11. ROOM LIVE CHAT MESSAGE
+        if (msg.type === 'chat' && player) {
+            const text = String(msg.text || '').trim().slice(0, 280);
+            if (text) {
+                const entry = {
+                    id: `MSG_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+                    playerId,
+                    name: player.name,
+                    hex: (player.palette && player.palette.hex) || '#38bdf8',
+                    text,
+                    ts: Date.now()
+                };
+                room.chatMessages.push(entry);
+                if (room.chatMessages.length > 80) {
+                    room.chatMessages.shift();
+                }
+                broadcastToRoom(room, {
+                    type: 'chat',
+                    message: entry
                 }, null);
             }
         }
